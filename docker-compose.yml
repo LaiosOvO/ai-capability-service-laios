@@ -1,0 +1,57 @@
+# AI Capability Service — Python + Go 双栈同时启动
+#
+# 用法：
+#   1. 复制 .env.example 为 .env，填好 GLM_API_KEY
+#   2. docker compose up --build
+#   3. Python: http://localhost:8000  |  Go: http://localhost:8080
+
+services:
+  python:
+    build:
+      context: ./python
+      dockerfile: Dockerfile
+    image: ai-capability-service-python
+    container_name: ai-cap-python
+    ports:
+      - "${PYTHON_PORT:-8000}:8000"
+    environment:
+      GLM_API_KEY: ${GLM_API_KEY}
+      GLM_BASE_URL: ${GLM_BASE_URL:-https://open.bigmodel.cn/api/coding/paas/v4}
+      GLM_MODEL: ${GLM_MODEL:-glm-4.6}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    volumes:
+      # 持久化已安装的 skill，重启后通过 reload_from_disk 自动恢复
+      - python_skills:/app/app/extensions/installed
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  go:
+    build:
+      context: ./go
+      dockerfile: Dockerfile
+    image: ai-capability-service-go
+    container_name: ai-cap-go
+    ports:
+      - "${GO_PORT:-8080}:8080"
+    environment:
+      GLM_API_KEY: ${GLM_API_KEY}
+      GLM_BASE_URL: ${GLM_BASE_URL:-https://open.bigmodel.cn/api/coding/paas/v4}
+      GLM_MODEL: ${GLM_MODEL:-glm-4.6}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      EXTENSIONS_DIR: /app/extensions/installed
+    volumes:
+      - go_skills:/app/extensions/installed
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  python_skills:
+  go_skills:
